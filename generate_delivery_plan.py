@@ -13,6 +13,11 @@ from openpyxl.utils import get_column_letter
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 
+# SKU合并: CA100, CA-100, CA100-A 是同一个产品
+SKU_MERGE = {"CA100": "CA100", "CA-100": "CA100", "CA100-A": "CA100"}
+def merge_sku(sku):
+    return SKU_MERGE.get(sku, sku)
+
 def load_country_map():
     wb = load_workbook(os.path.join(BASE, 'data/国家-发货仓库映射.xlsx'), data_only=True)
     m = {}
@@ -48,7 +53,7 @@ def load_inventory():
             if sv is None or (isinstance(sv, str) and not sv.isdigit()): sv = 0
             t = wb['Sheet1'].cell(r, 4).value
             tq = sum(int(n) for n in re.findall(r'\d+', str(t))) if t else 0
-            wh[cur][sku] = {'stock': int(sv), 'transit': tq}
+            wh[cur][merge_sku(sku)] = {'stock': int(sv), 'transit': tq}
     return wh
 
 def load_shopify(cw_func):
@@ -65,7 +70,7 @@ def load_shopify(cw_func):
                     o = int(row.get('Orders', 0) or 0)
                     c = row['Shipping country'].strip()
                 except: continue
-                sw[mk][cw_func(c)][sku] += o
+                sw[mk][cw_func(c)][merge_sku(sku)] += o
     return sw
 
 def load_amazon():
@@ -83,8 +88,14 @@ def load_amazon():
         if sku and cs and sku != '总计':
             for i, m in enumerate(amz_ms):
                 v = wb['Sheet1'].cell(r, 11+i).value
-                if v and isinstance(v, (int,float)): ad[m][cs][sku] += int(v)
+                if v and isinstance(v, (int,float)): ad[m][cs][merge_sku(sku)] += int(v)
     return ad
+
+
+# SKU合并: CA100, CA-100, CA100-A 是同一个产品
+SKU_MERGE = {"CA100": "CA100", "CA-100": "CA100", "CA100-A": "CA100"}
+def merge_sku(sku):
+    return SKU_MERGE.get(sku, sku)
 
 def main():
     country_wh = load_country_map()
